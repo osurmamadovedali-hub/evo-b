@@ -1,0 +1,1321 @@
+<!DOCTYPE html>
+<html lang="ru" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Ритм — Напоминания</title>
+
+    <!-- PWA Мета-теги для установки на Android и iOS -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Ритм">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#6366f1" id="theme-color-meta">
+    <meta name="description" content="Удобное мобильное приложение для напоминаний и планирования задач">
+
+    <!-- Шрифт Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Базовые настройки для ощущения нативного приложения */
+        * {
+            -webkit-tap-highlight-color: transparent;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            overscroll-behavior-y: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        input, textarea, select {
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        /* Скрытие скроллбаров для горизонтальных фильтров */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* Безопасные отступы для iOS с чёлкой и полосой Home */
+        .pb-safe {
+            padding-bottom: max(1rem, env(safe-area-inset-bottom));
+        }
+        .pt-safe {
+            padding-top: max(1rem, env(safe-area-inset-top));
+        }
+
+        /* Плавные анимации модальных окон (Bottom Sheet) */
+        @keyframes slideUp {
+            from { transform: translateY(100%); opacity: 0.5; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.92); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-slide-up {
+            animation: slideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.2s ease-out forwards;
+        }
+        .animate-pop-in {
+            animation: popIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200">
+
+    <!-- Основной контейнер приложения (центрирован на ПК, на весь экран на телефоне) -->
+    <div id="app" class="max-w-md mx-auto min-h-screen bg-slate-50 dark:bg-slate-900 shadow-2xl relative flex flex-col">
+
+        <!-- Верхняя шапка (Header) -->
+        <header class="sticky top-0 z-20 bg-slate-50/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800/70 px-5 pt-safe pb-3.5 transition-colors">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h1 id="header-title" class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Сегодня</h1>
+                    <p id="header-subtitle" class="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5 capitalize"></p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <!-- Кнопка статуса уведомлений -->
+                    <button id="btn-notif-status" onclick="handleNotificationQuickToggle()" title="Уведомления"
+                        class="w-10 h-10 rounded-full flex items-center justify-center bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 shadow-sm active:scale-95 transition">
+                        <svg id="icon-bell" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                        </svg>
+                    </button>
+                    <!-- Кнопка настроек -->
+                    <button onclick="openSettingsModal()" title="Настройки"
+                        class="w-10 h-10 rounded-full flex items-center justify-center bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 shadow-sm active:scale-95 transition">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Панель поиска и фильтров (отображается только на вкладке «Все») -->
+            <div id="all-tab-controls" class="hidden mt-3 space-y-2.5">
+                <div class="relative">
+                    <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    </svg>
+                    <input type="text" id="search-input" oninput="render()" placeholder="Поиск напоминаний..."
+                        class="w-full pl-10 pr-4 py-2.5 text-sm rounded-2xl bg-slate-200/70 dark:bg-slate-800 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500 transition">
+                </div>
+                <div id="category-filters" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                    <!-- Заполняется через JS -->
+                </div>
+            </div>
+        </header>
+
+        <!-- Основная область контента -->
+        <main id="main-content" class="flex-1 px-4 pt-4 pb-28 space-y-5 overflow-y-auto">
+            <!-- Список задач рендерится здесь -->
+        </main>
+
+        <!-- Плавающая кнопка добавления (FAB) -->
+        <button onclick="openTaskModal()" aria-label="Добавить напоминание"
+            class="fixed bottom-24 right-5 md:right-[calc(50%-12.5rem)] z-30 w-14 h-14 rounded-2xl bg-brand-500 hover:bg-brand-600 text-white shadow-lg shadow-brand-500/40 flex items-center justify-center active:scale-90 transition-all duration-150">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+            </svg>
+        </button>
+
+        <!-- Нижняя панель навигации (Bottom Navigation Bar) -->
+        <nav class="fixed bottom-0 left-0 right-0 max-w-md mx-auto z-20 bg-white/90 dark:bg-slate-900/90 backdrop-blur-lg border-t border-slate-200/80 dark:border-slate-800/80 px-2 pt-2 pb-safe">
+            <div class="grid grid-cols-4 gap-1">
+                <button onclick="switchTab('today')" data-tab="today" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition">
+                    <div class="relative">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                        </svg>
+                        <span id="badge-today" class="hidden absolute -top-1.5 -right-2 min-w-[18px] h-[18px] px-1 text-[10px] font-bold rounded-full bg-rose-500 text-white flex items-center justify-center">0</span>
+                    </div>
+                    <span class="text-[11px] font-medium mt-1">Сегодня</span>
+                </button>
+
+                <button onclick="switchTab('upcoming')" data-tab="upcoming" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                    <span class="text-[11px] font-medium mt-1">Планы</span>
+                </button>
+
+                <button onclick="switchTab('all')" data-tab="all" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+                    </svg>
+                    <span class="text-[11px] font-medium mt-1">Все</span>
+                </button>
+
+                <button onclick="switchTab('completed')" data-tab="completed" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                    <span class="text-[11px] font-medium mt-1">Готово</span>
+                </button>
+            </div>
+        </nav>
+    </div>
+
+    <!-- =====================================================================
+         МОДАЛЬНОЕ ОКНО: СОЗДАНИЕ / РЕДАКТИРОВАНИЕ НАПОМИНАНИЯ (Bottom Sheet)
+    ====================================================================== -->
+    <div id="task-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center animate-fade-in">
+        <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl p-5 pb-safe max-h-[92vh] overflow-y-auto shadow-2xl animate-slide-up">
+            <div class="w-10 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mb-4 sm:hidden"></div>
+            <div class="flex items-center justify-between mb-4">
+                <h2 id="task-modal-title" class="text-lg font-bold text-slate-900 dark:text-white">Новое напоминание</h2>
+                <button onclick="closeTaskModal()" class="p-2 rounded-full text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <form id="task-form" onsubmit="saveTask(event)" class="space-y-4">
+                <input type="hidden" id="task-id">
+
+                <!-- Название -->
+                <div>
+                    <input type="text" id="task-title" required placeholder="О чём напомнить?"
+                        class="w-full px-4 py-3 text-base font-medium rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+
+                <!-- Заметка -->
+                <div>
+                    <textarea id="task-notes" rows="2" placeholder="Заметка или детали (необязательно)"
+                        class="w-full px-4 py-2.5 text-sm rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none"></textarea>
+                </div>
+
+                <!-- Быстрые пресеты времени -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Быстрый выбор времени</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" onclick="applyTimePreset('15m')" class="px-3 py-2 text-xs font-medium rounded-xl bg-brand-50 dark:bg-brand-500/15 text-brand-600 dark:text-brand-400 hover:bg-brand-100 dark:hover:bg-brand-500/25 active:scale-95 transition">⏱ Через 15 мин</button>
+                        <button type="button" onclick="applyTimePreset('1h')" class="px-3 py-2 text-xs font-medium rounded-xl bg-brand-50 dark:bg-brand-500/15 text-brand-600 dark:text-brand-400 hover:bg-brand-100 dark:hover:bg-brand-500/25 active:scale-95 transition">🕐 Через 1 час</button>
+                        <button type="button" onclick="applyTimePreset('evening')" class="px-3 py-2 text-xs font-medium rounded-xl bg-brand-50 dark:bg-brand-500/15 text-brand-600 dark:text-brand-400 hover:bg-brand-100 dark:hover:bg-brand-500/25 active:scale-95 transition">🌙 Сегодня 20:00</button>
+                        <button type="button" onclick="applyTimePreset('tomorrow')" class="px-3 py-2 text-xs font-medium rounded-xl bg-brand-50 dark:bg-brand-500/15 text-brand-600 dark:text-brand-400 hover:bg-brand-100 dark:hover:bg-brand-500/25 active:scale-95 transition">☀️ Завтра 09:00</button>
+                    </div>
+                </div>
+
+                <!-- Дата и время -->
+                <div>
+                    <label for="task-datetime" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">Дата и время</label>
+                    <input type="datetime-local" id="task-datetime" required
+                        class="w-full px-4 py-2.5 text-sm font-medium rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+
+                <!-- Приоритет -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">Приоритет</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="priority" value="low" class="peer sr-only">
+                            <div class="text-center py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 peer-checked:bg-sky-500 peer-checked:text-white peer-checked:border-sky-500 transition">Низкий</div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="priority" value="medium" checked class="peer sr-only">
+                            <div class="text-center py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 peer-checked:bg-amber-500 peer-checked:text-white peer-checked:border-amber-500 transition">Средний</div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="priority" value="high" class="peer sr-only">
+                            <div class="text-center py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 peer-checked:bg-rose-500 peer-checked:text-white peer-checked:border-rose-500 transition">Высокий</div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Категория и Повторение -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="task-category" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">Категория</label>
+                        <select id="task-category" class="w-full px-3 py-2.5 text-sm font-medium rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                            <option value="personal">👤 Личное</option>
+                            <option value="work">💼 Работа</option>
+                            <option value="study">📚 Учёба</option>
+                            <option value="shopping">🛒 Покупки</option>
+                            <option value="health">❤️ Здоровье</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="task-repeat" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">Повторение</label>
+                        <select id="task-repeat" class="w-full px-3 py-2.5 text-sm font-medium rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                            <option value="none">Не повторять</option>
+                            <option value="daily">Каждый день</option>
+                            <option value="weekly">Каждую неделю</option>
+                            <option value="monthly">Каждый месяц</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Кнопки действий -->
+                <div class="flex items-center gap-2 pt-2">
+                    <button type="button" id="btn-delete-task" onclick="deleteCurrentTask()" class="hidden px-4 py-3 rounded-2xl bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 font-semibold text-sm active:scale-95 transition">
+                        Удалить
+                    </button>
+                    <button type="submit" class="flex-1 py-3.5 rounded-2xl bg-brand-500 hover:bg-brand-600 text-white font-semibold text-sm shadow-md shadow-brand-500/30 active:scale-[0.98] transition">
+                        Сохранить напоминание
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         МОДАЛЬНОЕ ОКНО: СРАБОТАВШИЙ БУДИЛЬНИК / НАПОМИНАНИЕ
+    ====================================================================== -->
+    <div id="alarm-modal" class="hidden fixed inset-0 z-[60] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-5 animate-fade-in">
+        <div class="w-full max-w-sm bg-white dark:bg-slate-900 rounded-3xl p-6 text-center shadow-2xl border border-slate-200 dark:border-slate-800 animate-pop-in">
+            <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-brand-500/15 text-brand-500 flex items-center justify-center animate-bounce">
+                <svg class="w-9 h-9" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                </svg>
+            </div>
+            <span id="alarm-category-badge" class="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 mb-2">Напоминание</span>
+            <h3 id="alarm-title" class="text-xl font-bold text-slate-900 dark:text-white mb-1.5"></h3>
+            <p id="alarm-notes" class="text-sm text-slate-500 dark:text-slate-400 mb-6"></p>
+
+            <div class="flex flex-col gap-2.5">
+                <button onclick="completeAlarmTask()" class="w-full py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-semibold text-sm shadow-md shadow-emerald-500/25 active:scale-95 transition">
+                    ✓ Выполнено
+                </button>
+                <button onclick="snoozeAlarmTask()" class="w-full py-3 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-600 dark:text-amber-400 font-semibold text-sm active:scale-95 transition">
+                    ⏰ Отложить на 10 мин
+                </button>
+                <button onclick="dismissAlarmModal()" class="w-full py-2.5 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 text-xs font-medium">
+                    Закрыть
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         МОДАЛЬНОЕ ОКНО: НАСТРОЙКИ И УСТАНОВКА НА ТЕЛЕФОН
+    ====================================================================== -->
+    <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center animate-fade-in">
+        <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl p-5 pb-safe max-h-[90vh] overflow-y-auto shadow-2xl animate-slide-up">
+            <div class="w-10 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mb-4 sm:hidden"></div>
+            <div class="flex items-center justify-between mb-5">
+                <h2 class="text-lg font-bold text-slate-900 dark:text-white">Настройки</h2>
+                <button onclick="closeSettingsModal()" class="p-2 rounded-full text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <div class="space-y-4">
+                <!-- Внешний вид и звук -->
+                <div class="bg-slate-100/80 dark:bg-slate-800/70 rounded-2xl p-3.5 space-y-3.5">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-sm font-semibold text-slate-900 dark:text-white">Тёмная тема</p>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">Комфортный режим для глаз</p>
+                        </div>
+                        <button id="toggle-theme" onclick="toggleTheme()" class="w-12 h-7 rounded-full bg-slate-300 dark:bg-brand-500 p-1 transition-colors relative">
+                            <div class="w-5 h-5 rounded-full bg-white shadow transform transition-transform dark:translate-x-5"></div>
+                        </button>
+                    </div>
+
+                    <div class="border-t border-slate-200 dark:border-slate-700/70 pt-3 flex items-center justify-between">
+                        <div>
+                            <p class="text-sm font-semibold text-slate-900 dark:text-white">Звук напоминания</p>
+                            <button onclick="playChime()" class="text-xs text-brand-500 font-medium hover:underline">Проверить звук 🔊</button>
+                        </div>
+                        <button id="toggle-sound" onclick="toggleSound()" class="w-12 h-7 rounded-full bg-brand-500 p-1 transition-colors relative">
+                            <div id="toggle-sound-knob" class="w-5 h-5 rounded-full bg-white shadow transform transition-transform translate-x-5"></div>
+                        </button>
+                    </div>
+
+                    <div class="border-t border-slate-200 dark:border-slate-700/70 pt-3 flex items-center justify-between">
+                        <div>
+                            <p class="text-sm font-semibold text-slate-900 dark:text-white">Уведомления браузера</p>
+                            <p id="notif-permission-text" class="text-xs text-slate-500 dark:text-slate-400">Статус: проверка...</p>
+                        </div>
+                        <button onclick="requestNotificationPermission()" class="px-3 py-1.5 rounded-xl bg-brand-500 text-white text-xs font-semibold active:scale-95 transition">
+                            Включить
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Инструкция по установке на телефон -->
+                <div class="bg-brand-50 dark:bg-brand-500/10 border border-brand-200/70 dark:border-brand-500/20 rounded-2xl p-4 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-sm font-bold text-brand-700 dark:text-brand-300">📱 Как установить на телефон</h3>
+                        <button id="btn-pwa-install" onclick="triggerPwaInstall()" class="hidden px-3 py-1.5 rounded-xl bg-brand-500 text-white text-xs font-semibold shadow-sm active:scale-95 transition">
+                            Установить
+                        </button>
+                    </div>
+                    <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                        <strong>Android (Chrome):</strong> нажмите на меню (⋮) в правом верхнем углу браузера и выберите <em>«Установить приложение»</em> или <em>«Добавить на главный экран»</em>.
+                    </p>
+                    <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                        <strong>iPhone (Safari):</strong> нажмите кнопку <em>«Поделиться»</em> (квадрат со стрелкой вверх внизу экрана) → выберите <em>«На экран „Домой“»</em>.
+                    </p>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                        💡 Совет: для гарантированных системных пушей при закрытом браузере используйте кнопку <strong>«В календарь (.ics)»</strong> на карточке задачи.
+                    </p>
+                </div>
+
+                <!-- Резервное копирование -->
+                <div class="bg-slate-100/80 dark:bg-slate-800/70 rounded-2xl p-3.5 space-y-2.5">
+                    <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Резервная копия данных</p>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="exportBackupJSON()" class="py-2.5 px-3 rounded-xl bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold border border-slate-200 dark:border-slate-600 active:scale-95 transition">
+                            ⬇️ Экспорт JSON
+                        </button>
+                        <label class="py-2.5 px-3 rounded-xl bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold border border-slate-200 dark:border-slate-600 text-center cursor-pointer active:scale-95 transition">
+                            ⬆️ Импорт JSON
+                            <input type="file" accept=".json" onchange="importBackupJSON(event)" class="hidden">
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         МОДАЛЬНОЕ ОКНО ПОДТВЕРЖДЕНИЯ (вместо confirm)
+    ====================================================================== -->
+    <div id="confirm-modal" class="hidden fixed inset-0 z-[70] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-5 animate-fade-in">
+        <div class="w-full max-w-xs bg-white dark:bg-slate-900 rounded-3xl p-5 text-center shadow-2xl animate-pop-in">
+            <h3 id="confirm-title" class="text-base font-bold text-slate-900 dark:text-white mb-1.5">Подтверждение</h3>
+            <p id="confirm-message" class="text-xs text-slate-500 dark:text-slate-400 mb-5"></p>
+            <div class="grid grid-cols-2 gap-2.5">
+                <button onclick="closeConfirmModal()" class="py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold">Отмена</button>
+                <button id="confirm-ok-btn" class="py-2.5 rounded-xl bg-rose-500 text-white text-xs font-semibold">Удалить</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Всплывающее уведомление (Toast) -->
+    <div id="toast" class="hidden fixed top-5 left-1/2 -translate-x-1/2 z-[80] px-4 py-2.5 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold shadow-xl transition-all"></div>
+
+    <!-- =====================================================================
+         ЛОГИКА ПРИЛОЖЕНИЯ (JavaScript)
+    ====================================================================== -->
+    <script>
+        /* -------------------------------------------------------------------
+           1. ДИНАМИЧЕСКАЯ ГЕНЕРАЦИЯ PWA MANIFEST И ИКОНКИ
+        ------------------------------------------------------------------- */
+        (function initPWA() {
+            try {
+                const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+                    <rect width="512" height="512" rx="120" fill="#6366f1"/>
+                    <path d="M256 112c-53 0-96 43-96 96v54.4c0 16.5-6.6 32.3-18.3 44L120 328h272l-21.7-21.6c-11.7-11.7-18.3-27.5-18.3-44V208c0-53-43-96-96-96z" fill="#ffffff"/>
+                    <circle cx="256" cy="368" r="28" fill="#ffffff"/>
+                </svg>`;
+                const iconDataUri = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
+
+                // Apple Touch Icon
+                const appleLink = document.createElement('link');
+                appleLink.rel = 'apple-touch-icon';
+                appleLink.href = iconDataUri;
+                document.head.appendChild(appleLink);
+
+                // Favicon
+                const favLink = document.createElement('link');
+                favLink.rel = 'icon';
+                favLink.href = iconDataUri;
+                document.head.appendChild(favLink);
+
+                // Manifest JSON через Blob
+                const manifest = {
+                    name: 'Ритм — Напоминания',
+                    short_name: 'Ритм',
+                    description: 'Полноценное мобильное приложение для напоминаний',
+                    start_url: '.',
+                    display: 'standalone',
+                    background_color: '#0f172a',
+                    theme_color: '#6366f1',
+                    icons: [
+                        { src: iconDataUri, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+                        { src: iconDataUri, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+                    ]
+                };
+                const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+                const manifestUrl = URL.createObjectURL(blob);
+                const manifestLink = document.createElement('link');
+                manifestLink.rel = 'manifest';
+                manifestLink.href = manifestUrl;
+                document.head.appendChild(manifestLink);
+            } catch (e) {
+                console.warn('PWA manifest init skipped:', e);
+            }
+        })();
+
+        // Перехват события установки PWA (Android Chrome / Desktop)
+        let deferredPrompt = null;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            const installBtn = document.getElementById('btn-pwa-install');
+            if (installBtn) installBtn.classList.remove('hidden');
+        });
+
+        async function triggerPwaInstall() {
+            if (!deferredPrompt) return;
+            deferredPrompt.prompt();
+            const { outcome } = await deferredPrompt.userChoice;
+            if (outcome === 'accepted') {
+                showToast('Приложение устанавливается...');
+                document.getElementById('btn-pwa-install').classList.add('hidden');
+            }
+            deferredPrompt = null;
+        }
+
+        /* -------------------------------------------------------------------
+           2. КОНСТАНТЫ, КАТЕГОРИИ И СОСТОЯНИЕ ПРИЛОЖЕНИЯ
+        ------------------------------------------------------------------- */
+        const STORAGE_TASKS_KEY = 'ritm_tasks_v1';
+        const STORAGE_SETTINGS_KEY = 'ritm_settings_v1';
+
+        const CATEGORIES = {
+            personal: { label: 'Личное', emoji: '👤', color: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300' },
+            work:     { label: 'Работа', emoji: '💼', color: 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300' },
+            study:    { label: 'Учёба', emoji: '📚', color: 'bg-purple-100 text-purple-700 dark:bg-purple-500/20 dark:text-purple-300' },
+            shopping: { label: 'Покупки', emoji: '🛒', color: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300' },
+            health:   { label: 'Здоровье', emoji: '❤️', color: 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300' }
+        };
+
+        const PRIORITIES = {
+            low:    { label: 'Низкий', border: 'border-sky-400', bg: 'bg-sky-500' },
+            medium: { label: 'Средний', border: 'border-amber-400', bg: 'bg-amber-500' },
+            high:   { label: 'Высокий', border: 'border-rose-500', bg: 'bg-rose-500' }
+        };
+
+        const REPEATS = {
+            none:    '',
+            daily:   'Каждый день',
+            weekly:  'Каждую неделю',
+            monthly: 'Каждый месяц'
+        };
+
+        let tasks = [];
+        let settings = { theme: 'light', soundEnabled: true, initialized: false };
+        let currentTab = 'today';
+        let selectedCategoryFilter = 'all';
+        let activeAlarmTaskId = null;
+        let confirmCallback = null;
+
+        /* -------------------------------------------------------------------
+           3. ИНИЦИАЛИЗАЦИЯ И ХРАНЕНИЕ ДАННЫХ (localStorage)
+        ------------------------------------------------------------------- */
+        function loadData() {
+            try {
+                const savedSettings = localStorage.getItem(STORAGE_SETTINGS_KEY);
+                if (savedSettings) settings = { ...settings, ...JSON.parse(savedSettings) };
+
+                const savedTasks = localStorage.getItem(STORAGE_TASKS_KEY);
+                if (savedTasks) {
+                    tasks = JSON.parse(savedTasks);
+                } else if (!settings.initialized) {
+                    // Добавляем 3 аккуратных примера при первом запуске
+                    const now = new Date();
+                    const inTwoHours = new Date(now.getTime() + 2 * 60 * 60 * 1000);
+                    const tonight = new Date(now); tonight.setHours(20, 0, 0, 0);
+                    if (tonight <= now) tonight.setDate(tonight.getDate() + 1);
+                    const tomorrowMorning = new Date(now); tomorrowMorning.setDate(tomorrowMorning.getDate() + 1); tomorrowMorning.setHours(9, 30, 0, 0);
+
+                    tasks = [
+                        {
+                            id: generateId(),
+                            title: 'Выпить стакан воды и размяться',
+                            notes: 'Небольшой перерыв для здоровья и продуктивности',
+                            dueDate: toLocalISOString(inTwoHours),
+                            priority: 'medium',
+                            category: 'health',
+                            repeat: 'daily',
+                            completed: false,
+                            completedAt: null,
+                            notified: false,
+                            createdAt: Date.now()
+                        },
+                        {
+                            id: generateId(),
+                            title: 'Купить продукты на ужин',
+                            notes: 'Овощи, куриное филе, оливковое масло',
+                            dueDate: toLocalISOString(tonight),
+                            priority: 'low',
+                            category: 'shopping',
+                            repeat: 'none',
+                            completed: false,
+                            completedAt: null,
+                            notified: false,
+                            createdAt: Date.now()
+                        },
+                        {
+                            id: generateId(),
+                            title: 'Проверить планы и почту',
+                            notes: 'Разобрать важные письма перед началом рабочего дня',
+                            dueDate: toLocalISOString(tomorrowMorning),
+                            priority: 'high',
+                            category: 'work',
+                            repeat: 'weekly',
+                            completed: false,
+                            completedAt: null,
+                            notified: false,
+                            createdAt: Date.now()
+                        }
+                    ];
+                    settings.initialized = true;
+                    saveData();
+                }
+            } catch (e) {
+                console.error('Ошибка загрузки данных:', e);
+            }
+        }
+
+        function saveData() {
+            try {
+                localStorage.setItem(STORAGE_TASKS_KEY, JSON.stringify(tasks));
+                localStorage.setItem(STORAGE_SETTINGS_KEY, JSON.stringify(settings));
+            } catch (e) {
+                showToast('Ошибка сохранения данных');
+            }
+        }
+
+        function generateId() {
+            return 't_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 7);
+        }
+
+        // Форматирование Date в YYYY-MM-DDTHH:mm (локальное время для input datetime-local)
+        function toLocalISOString(date) {
+            const pad = (n) => String(n).padStart(2, '0');
+            return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+        }
+
+        /* -------------------------------------------------------------------
+           4. ТЕМА, ЗВУК (Web Audio API) И УВЕДОМЛЕНИЯ (Web Notification API)
+        ------------------------------------------------------------------- */
+        function applyTheme() {
+            const html = document.documentElement;
+            const metaTheme = document.getElementById('theme-color-meta');
+            if (settings.theme === 'dark') {
+                html.classList.add('dark');
+                if (metaTheme) metaTheme.setAttribute('content', '#0f172a');
+            } else {
+                html.classList.remove('dark');
+                if (metaTheme) metaTheme.setAttribute('content', '#6366f1');
+            }
+            updateSoundUI();
+        }
+
+        function toggleTheme() {
+            settings.theme = settings.theme === 'dark' ? 'light' : 'dark';
+            saveData();
+            applyTheme();
+        }
+
+        function toggleSound() {
+            settings.soundEnabled = !settings.soundEnabled;
+            saveData();
+            updateSoundUI();
+            if (settings.soundEnabled) playChime();
+        }
+
+        function updateSoundUI() {
+            const btn = document.getElementById('toggle-sound');
+            const knob = document.getElementById('toggle-sound-knob');
+            if (!btn || !knob) return;
+            if (settings.soundEnabled) {
+                btn.classList.remove('bg-slate-300', 'dark:bg-slate-600');
+                btn.classList.add('bg-brand-500');
+                knob.classList.add('translate-x-5');
+            } else {
+                btn.classList.add('bg-slate-300', 'dark:bg-slate-600');
+                btn.classList.remove('bg-brand-500');
+                knob.classList.remove('translate-x-5');
+            }
+        }
+
+        // Приятный звуковой сигнал (мягкий аккорд колокольчика) через Web Audio API
+        function playChime() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                const notes = [523.25, 659.25, 783.99]; // C5, E5, G5
+                notes.forEach((freq, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.14);
+
+                    gain.gain.setValueAtTime(0.001, ctx.currentTime + idx * 0.14);
+                    gain.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + idx * 0.14 + 0.03);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.14 + 0.55);
+
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(ctx.currentTime + idx * 0.14);
+                    osc.stop(ctx.currentTime + idx * 0.14 + 0.6);
+                });
+            } catch (e) {
+                console.warn('Web Audio API недоступен:', e);
+            }
+        }
+
+        function updateNotificationStatusUI() {
+            const statusText = document.getElementById('notif-permission-text');
+            const bellIcon = document.getElementById('icon-bell');
+            if (!('Notification' in window)) {
+                if (statusText) statusText.textContent = 'Не поддерживается браузером';
+                return;
+            }
+            const perm = Notification.permission;
+            if (perm === 'granted') {
+                if (statusText) statusText.textContent = 'Включены ✓';
+                if (bellIcon) bellIcon.classList.add('text-brand-500');
+            } else if (perm === 'denied') {
+                if (statusText) statusText.textContent = 'Заблокированы в браузере';
+                if (bellIcon) bellIcon.classList.remove('text-brand-500');
+            } else {
+                if (statusText) statusText.textContent = 'Не включены';
+                if (bellIcon) bellIcon.classList.remove('text-brand-500');
+            }
+        }
+
+        function requestNotificationPermission() {
+            if (!('Notification' in window)) {
+                showToast('Ваш браузер не поддерживает уведомления');
+                return;
+            }
+            Notification.requestPermission().then((perm) => {
+                updateNotificationStatusUI();
+                if (perm === 'granted') {
+                    showToast('Уведомления включены ✓');
+                    new Notification('Ритм', { body: 'Уведомления успешно настроены!' });
+                } else {
+                    showToast('Разрешение на уведомления не получено');
+                }
+            });
+        }
+
+        function handleNotificationQuickToggle() {
+            if ('Notification' in window && Notification.permission !== 'granted') {
+                requestNotificationPermission();
+            } else {
+                openSettingsModal();
+            }
+        }
+
+        /* -------------------------------------------------------------------
+           5. ПРОВЕРКА НАСТУПИВШИХ НАПОМИНАНИЙ (каждые 5 секунд)
+        ------------------------------------------------------------------- */
+        function checkDueReminders() {
+            const now = new Date();
+            const dueTask = tasks.find(t => !t.completed && !t.notified && new Date(t.dueDate) <= now);
+            if (dueTask && !activeAlarmTaskId) {
+                dueTask.notified = true;
+                saveData();
+                triggerAlarm(dueTask);
+            }
+        }
+
+        function triggerAlarm(task) {
+            activeAlarmTaskId = task.id;
+            const cat = CATEGORIES[task.category] || CATEGORIES.personal;
+
+            document.getElementById('alarm-category-badge').textContent = `${cat.emoji} ${cat.label}`;
+            document.getElementById('alarm-title').textContent = task.title;
+            document.getElementById('alarm-notes').textContent = task.notes || 'Время выполнить задачу!';
+            document.getElementById('alarm-modal').classList.remove('hidden');
+
+            if (settings.soundEnabled) playChime();
+
+            if ('Notification' in window && Notification.permission === 'granted') {
+                try {
+                    new Notification(`⏰ ${task.title}`, {
+                        body: task.notes || `${cat.emoji} ${cat.label}`,
+                        tag: task.id
+                    });
+                } catch (e) {}
+            }
+        }
+
+        function dismissAlarmModal() {
+            document.getElementById('alarm-modal').classList.add('hidden');
+            activeAlarmTaskId = null;
+            render();
+        }
+
+        function completeAlarmTask() {
+            if (activeAlarmTaskId) toggleTaskComplete(activeAlarmTaskId);
+            dismissAlarmModal();
+        }
+
+        function snoozeAlarmTask() {
+            if (!activeAlarmTaskId) return;
+            const task = tasks.find(t => t.id === activeAlarmTaskId);
+            if (task) {
+                const snoozedDate = new Date(Date.now() + 10 * 60 * 1000);
+                task.dueDate = toLocalISOString(snoozedDate);
+                task.notified = false;
+                saveData();
+                showToast('Отложено на 10 минут ⏰');
+            }
+            dismissAlarmModal();
+        }
+
+        /* -------------------------------------------------------------------
+           6. CRUD ОПЕРАЦИИ И ПОВТОРЯЮЩИЕСЯ ЗАДАЧИ
+        ------------------------------------------------------------------- */
+        function openTaskModal(taskId = null) {
+            const modal = document.getElementById('task-modal');
+            const titleEl = document.getElementById('task-modal-title');
+            const deleteBtn = document.getElementById('btn-delete-task');
+
+            if (taskId) {
+                const task = tasks.find(t => t.id === taskId);
+                if (!task) return;
+                titleEl.textContent = 'Редактировать';
+                document.getElementById('task-id').value = task.id;
+                document.getElementById('task-title').value = task.title;
+                document.getElementById('task-notes').value = task.notes || '';
+                document.getElementById('task-datetime').value = task.dueDate;
+                document.getElementById('task-category').value = task.category;
+                document.getElementById('task-repeat').value = task.repeat || 'none';
+                document.querySelector(`input[name="priority"][value="${task.priority}"]`).checked = true;
+                deleteBtn.classList.remove('hidden');
+            } else {
+                titleEl.textContent = 'Новое напоминание';
+                document.getElementById('task-form').reset();
+                document.getElementById('task-id').value = '';
+                // По умолчанию: через 1 час
+                const defaultTime = new Date(Date.now() + 60 * 60 * 1000);
+                defaultTime.setMinutes(Math.ceil(defaultTime.getMinutes() / 5) * 5, 0, 0);
+                document.getElementById('task-datetime').value = toLocalISOString(defaultTime);
+                document.querySelector('input[name="priority"][value="medium"]').checked = true;
+                deleteBtn.classList.add('hidden');
+            }
+
+            modal.classList.remove('hidden');
+            setTimeout(() => document.getElementById('task-title').focus(), 100);
+        }
+
+        function closeTaskModal() {
+            document.getElementById('task-modal').classList.add('hidden');
+        }
+
+        function applyTimePreset(preset) {
+            const now = new Date();
+            let target = new Date(now);
+            if (preset === '15m') {
+                target = new Date(now.getTime() + 15 * 60 * 1000);
+            } else if (preset === '1h') {
+                target = new Date(now.getTime() + 60 * 60 * 1000);
+            } else if (preset === 'evening') {
+                target.setHours(20, 0, 0, 0);
+                if (target <= now) target.setDate(target.getDate() + 1);
+            } else if (preset === 'tomorrow') {
+                target.setDate(target.getDate() + 1);
+                target.setHours(9, 0, 0, 0);
+            }
+            document.getElementById('task-datetime').value = toLocalISOString(target);
+        }
+
+        function saveTask(e) {
+            e.preventDefault();
+            const id = document.getElementById('task-id').value;
+            const title = document.getElementById('task-title').value.trim();
+            const notes = document.getElementById('task-notes').value.trim();
+            const dueDate = document.getElementById('task-datetime').value;
+            const priority = document.querySelector('input[name="priority"]:checked').value;
+            const category = document.getElementById('task-category').value;
+            const repeat = document.getElementById('task-repeat').value;
+
+            if (!title || !dueDate) return;
+
+            if (id) {
+                const idx = tasks.findIndex(t => t.id === id);
+                if (idx !== -1) {
+                    const timeChanged = tasks[idx].dueDate !== dueDate;
+                    tasks[idx] = {
+                        ...tasks[idx],
+                        title, notes, dueDate, priority, category, repeat,
+                        notified: timeChanged ? false : tasks[idx].notified
+                    };
+                    showToast('Напоминание обновлено');
+                }
+            } else {
+                tasks.push({
+                    id: generateId(),
+                    title, notes, dueDate, priority, category, repeat,
+                    completed: false,
+                    completedAt: null,
+                    notified: false,
+                    createdAt: Date.now()
+                });
+                showToast('Напоминание создано ✓');
+            }
+
+            saveData();
+            closeTaskModal();
+            render();
+        }
+
+        function deleteCurrentTask() {
+            const id = document.getElementById('task-id').value;
+            if (!id) return;
+            tasks = tasks.filter(t => t.id !== id);
+            saveData();
+            closeTaskModal();
+            render();
+            showToast('Напоминание удалено');
+        }
+
+        function toggleTaskComplete(id) {
+            const task = tasks.find(t => t.id === id);
+            if (!task) return;
+
+            task.completed = !task.completed;
+            task.completedAt = task.completed ? Date.now() : null;
+
+            // Если задача выполнена и у неё есть повторение — создаём следующее повторение
+            if (task.completed && task.repeat && task.repeat !== 'none') {
+                const nextDate = new Date(task.dueDate);
+                if (task.repeat === 'daily') nextDate.setDate(nextDate.getDate() + 1);
+                else if (task.repeat === 'weekly') nextDate.setDate(nextDate.getDate() + 7);
+                else if (task.repeat === 'monthly') nextDate.setMonth(nextDate.getMonth() + 1);
+
+                tasks.push({
+                    ...task,
+                    id: generateId(),
+                    dueDate: toLocalISOString(nextDate),
+                    completed: false,
+                    completedAt: null,
+                    notified: false,
+                    createdAt: Date.now()
+                });
+                showToast('Выполнено! Создано следующее повторение 🔁');
+            } else if (task.completed) {
+                showToast('Задача выполнена ✓');
+            } else {
+                task.notified = false;
+                showToast('Задача возвращена в активные');
+            }
+
+            saveData();
+            render();
+        }
+
+        /* -------------------------------------------------------------------
+           7. ЭКСПОРТ В КАЛЕНДАРЬ (.ics) И РЕЗЕРВНОЕ КОПИРОВАНИЕ (JSON)
+        ------------------------------------------------------------------- */
+        function exportToICS(id, event) {
+            if (event) event.stopPropagation();
+            const task = tasks.find(t => t.id === id);
+            if (!task) return;
+
+            const start = new Date(task.dueDate);
+            const end = new Date(start.getTime() + 30 * 60 * 1000);
+            const fmtICS = (d) => d.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+
+            const escapeICS = (str) => (str || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+
+            const icsContent = [
+                'BEGIN:VCALENDAR',
+                'VERSION:2.0',
+                'PRODID:-//Ritm Reminders//RU',
+                'BEGIN:VEVENT',
+                `UID:${task.id}@ritm.app`,
+                `DTSTAMP:${fmtICS(new Date())}`,
+                `DTSTART:${fmtICS(start)}`,
+                `DTEND:${fmtICS(end)}`,
+                `SUMMARY:${escapeICS(task.title)}`,
+                `DESCRIPTION:${escapeICS(task.notes || 'Напоминание из приложения Ритм')}`,
+                'BEGIN:VALARM',
+                'TRIGGER:-PT0M',
+                'ACTION:DISPLAY',
+                `DESCRIPTION:${escapeICS(task.title)}`,
+                'END:VALARM',
+                'END:VEVENT',
+                'END:VCALENDAR'
+            ].join('\r\n');
+
+            const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `reminder-${task.id}.ics`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Файл календаря (.ics) скачан 📅');
+        }
+
+        function exportBackupJSON() {
+            const data = { version: 1, exportedAt: new Date().toISOString(), tasks, settings };
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `ritm-backup-${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Резервная копия сохранена');
+        }
+
+        function importBackupJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (Array.isArray(parsed.tasks)) {
+                        tasks = parsed.tasks;
+                        if (parsed.settings) settings = { ...settings, ...parsed.settings };
+                        saveData();
+                        applyTheme();
+                        render();
+                        closeSettingsModal();
+                        showToast(`Импортировано задач: ${tasks.length}`);
+                    } else {
+                        showToast('Неверный формат файла');
+                    }
+                } catch (err) {
+                    showToast('Ошибка чтения JSON файла');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        /* -------------------------------------------------------------------
+           8. НАВИГАЦИЯ И РЕНДЕРИНГ ИНТЕРФЕЙСА
+        ------------------------------------------------------------------- */
+        function switchTab(tab) {
+            currentTab = tab;
+            render();
+        }
+
+        function setCategoryFilter(cat) {
+            selectedCategoryFilter = cat;
+            render();
+        }
+
+        function isSameDay(d1, d2) {
+            return d1.getFullYear() === d2.getFullYear() &&
+                   d1.getMonth() === d2.getMonth() &&
+                   d1.getDate() === d2.getDate();
+        }
+
+        function formatTime(dateStr) {
+            const d = new Date(dateStr);
+            return d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function formatDateShort(dateStr) {
+            const d = new Date(dateStr);
+            const now = new Date();
+            const tomorrow = new Date(now); tomorrow.setDate(tomorrow.getDate() + 1);
+            if (isSameDay(d, now)) return `Сегодня, ${formatTime(dateStr)}`;
+            if (isSameDay(d, tomorrow)) return `Завтра, ${formatTime(dateStr)}`;
+            return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }) + `, ${formatTime(dateStr)}`;
+        }
+
+        function renderTaskCard(task) {
+            const now = new Date();
+            const due = new Date(task.dueDate);
+            const isOverdue = !task.completed && due < now;
+            const cat = CATEGORIES[task.category] || CATEGORIES.personal;
+            const prio = PRIORITIES[task.priority] || PRIORITIES.medium;
+
+            return `
+                <div onclick="openTaskModal('${task.id}')"
+                    class="group bg-white dark:bg-slate-800/90 rounded-2xl p-3.5 border ${isOverdue ? 'border-rose-300 dark:border-rose-500/40' : 'border-slate-200/80 dark:border-slate-700/70'} shadow-xs hover:shadow-md transition-all cursor-pointer flex items-start gap-3">
+                    
+                    <!-- Чекбокс выполнения -->
+                    <button type="button" onclick="event.stopPropagation(); toggleTaskComplete('${task.id}')"
+                        class="mt-0.5 w-6 h-6 rounded-full border-2 ${task.completed ? 'bg-emerald-500 border-emerald-500 text-white' : prio.border + ' hover:bg-slate-100 dark:hover:bg-slate-700'} flex items-center justify-center shrink-0 transition active:scale-90">
+                        ${task.completed ? '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
+                    </button>
+
+                    <!-- Контент задачи -->
+                    <div class="flex-1 min-w-0">
+                        <p class="text-sm font-semibold leading-snug ${task.completed ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-900 dark:text-white'} break-words">
+                            ${escapeHTML(task.title)}
+                        </p>
+                        ${task.notes ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-2">${escapeHTML(task.notes)}</p>` : ''}
+
+                        <!-- Метаданные: время, категория, повтор -->
+                        <div class="flex flex-wrap items-center gap-1.5 mt-2">
+                            <span class="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-lg ${isOverdue ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-700/70 dark:text-slate-300'}">
+                                🕒 ${formatDateShort(task.dueDate)}
+                            </span>
+                            <span class="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-lg ${cat.color}">
+                                ${cat.emoji} ${cat.label}
+                            </span>
+                            ${task.repeat && task.repeat !== 'none' ? `<span class="text-[11px] font-medium px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-700/70 text-slate-500 dark:text-slate-300">🔁 ${REPEATS[task.repeat]}</span>` : ''}
+                        </div>
+                    </div>
+
+                    <!-- Кнопка экспорта в календарь (.ics) -->
+                    ${!task.completed ? `
+                        <button type="button" onclick="exportToICS('${task.id}', event)" title="В календарь (.ics)"
+                            class="p-2 rounded-xl text-slate-400 hover:text-brand-500 hover:bg-brand-50 dark:hover:bg-brand-500/15 transition shrink-0 active:scale-90">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                            </svg>
+                        </button>
+                    ` : ''}
+                </div>
+            `;
+        }
+
+        function escapeHTML(str) {
+            return (str || '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+        }
+
+        function renderEmptyState(icon, title, subtitle) {
+            return `
+                <div class="text-center py-16 px-6">
+                    <div class="text-5xl mb-3">${icon}</div>
+                    <h3 class="text-base font-bold text-slate-800 dark:text-slate-200">${title}</h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${subtitle}</p>
+                </div>
+            `;
+        }
+
+        function render() {
+            const main = document.getElementById('main-content');
+            const headerTitle = document.getElementById('header-title');
+            const headerSubtitle = document.getElementById('header-subtitle');
+            const allControls = document.getElementById('all-tab-controls');
+            const now = new Date();
+
+            // Обновление активной вкладки в навигации
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                const isActive = btn.dataset.tab === currentTab;
+                btn.classList.toggle('text-brand-500', isActive);
+                btn.classList.toggle('text-slate-400', !isActive);
+                btn.classList.toggle('dark:text-slate-500', !isActive);
+            });
+
+            // Бейдж на вкладке «Сегодня» (просроченные + сегодня)
+            const activeTasks = tasks.filter(t => !t.completed).sort((a, b) => new Date(a.dueDate) - new Date(b.dueDate));
+            const overdueTasks = activeTasks.filter(t => new Date(t.dueDate) < now);
+            const todayTasks = activeTasks.filter(t => new Date(t.dueDate) >= now && isSameDay(new Date(t.dueDate), now));
+            const badgeCount = overdueTasks.length + todayTasks.length;
+            const badgeEl = document.getElementById('badge-today');
+            if (badgeCount > 0) {
+                badgeEl.textContent = badgeCount;
+                badgeEl.classList.remove('hidden');
+            } else {
+                badgeEl.classList.add('hidden');
+            }
+
+            allControls.classList.add('hidden');
+
+            // 1. Вкладка «СЕГОДНЯ»
+            if (currentTab === 'today') {
+                headerTitle.textContent = 'Сегодня';
+                headerSubtitle.textContent = now.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
+
+                let html = '';
+                if (overdueTasks.length > 0) {
+                    html += `
+                        <section class="space-y-2.5">
+                            <div class="flex items-center justify-between px-1">
+                                <h2 class="text-xs font-bold uppercase tracking-wider text-rose-500">Просрочено</h2>
+                                <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-500/20 text-rose-600 dark:text-rose-400">${overdueTasks.length}</span>
+                            </div>
+                            ${overdueTasks.map(renderTaskCard).join('')}
+                        </section>
+                    `;
+                }
+                if (todayTasks.length > 0) {
+                    html += `
+                        <section class="space-y-2.5">
+                            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 px-1">На сегодня</h2>
+                            ${todayTasks.map(renderTaskCard).join('')}
+                        </section>
+                    `;
+                }
+                if (!html) {
+                    html = renderEmptyState('✨', 'На сегодня всё свободно', 'Нажмите «+», чтобы добавить новое напоминание');
+                }
+                main.innerHTML = html;
+            }
+
+            // 2. Вкладка «ПЛАНЫ» (группировка по датам)
+            else if (currentTab === 'upcoming') {
+                headerTitle.textContent = 'Планы';
+                headerSubtitle.textContent = `Предстоящих задач: ${activeTasks.length}`;
+
+                if (activeTasks.length === 0) {
+                    main.innerHTML = renderEmptyState('📅', 'Нет запланированных задач', 'Ваше расписание пока пустое');
+                    return;
+                }
+
+                const groups = {};
+                activeTasks.forEach(t => {
+                    const d = new Date(t.dueDate);
+                    const key = d.toISOString().slice(0, 10);
+                    if (!groups[key]) groups[key] = { date: d, items: [] };
+                    groups[key].items.push(t);
+                });
+
+                const html = Object.values(groups).map(g => {
+                    const label = isSameDay(g.date, now)
+                        ? 'Сегодня'
+                        : g.date.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'long' });
+                    return `
+                        <section class="space-y-2.5">
+                            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 px-1 capitalize">${label}</h2>
+                            ${g.items.map(renderTaskCard).join('')}
+                        </section>
+                    `;
+                }).join('');
+                main.innerHTML = html;
+            }
+
+            // 3. Вкладка «ВСЕ» (поиск + категории)
+            else if (currentTab === 'all') {
+                headerTitle.textContent = 'Все задачи';
+                headerSubtitle.textContent = `Активных: ${activeTasks.length}`;
+                allControls.classList.remove('hidden');
+
+                // Рендер фильтров категорий
+                const filterContainer = document.getElementById('category-filters');
+                const filterPills = [
+                    { key: 'all', label: 'Все', emoji: '📋' },
+                    ...Object.entries(CATEGORIES).map(([k, v]) => ({ key: k, label: v.label, emoji: v.emoji }))
+                ];
+                filterContainer.innerHTML = filterPills.map(p => `
+                    <button onclick="setCategoryFilter('${p.key}')"
+                        class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ${selectedCategoryFilter === p.key ? 'bg-brand-500 text-white shadow-sm' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700'}">
+                        ${p.emoji} ${p.label}
+                    </button>
+                `).join('');
+
+                const query = (document.getElementById('search-input').value || '').toLowerCase().trim();
+                const filtered = activeTasks.filter(t => {
+                    const matchesCat = selectedCategoryFilter === 'all' || t.category === selectedCategoryFilter;
+                    const matchesSearch = !query || t.title.toLowerCase().includes(query) || (t.notes || '').toLowerCase().includes(query);
+                    return matchesCat && matchesSearch;
+                });
+
+                main.innerHTML = filtered.length > 0
+                    ? `<div class="space-y-2.5">${filtered.map(renderTaskCard).join('')}</div>`
+                    : renderEmptyState('🔍', 'Ничего не найдено', 'Попробуйте изменить запрос или категорию');
+            }
+
+            // 4. Вкладка «ГОТОВО»
+            else if (currentTab === 'completed') {
+                const completedTasks = tasks.filter(t => t.completed).sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0));
+                headerTitle.textContent = 'Готово';
+                headerSubtitle.textContent = `Выполнено: ${completedTasks.length}`;
+
+                if (completedTasks.length === 0) {
+                    main.innerHTML = renderEmptyState('🎯', 'История пуста', 'Выполненные напоминания появятся здесь');
+                    return;
+                }
+
+                main.innerHTML = `
+                    <div class="flex justify-end mb-2">
+                        <button onclick="confirmClearCompleted()" class="text-xs font-semibold text-rose-500 hover:text-rose-600 px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-500/10 active:scale-95 transition">
+                            Очистить историю
+                        </button>
+                    </div>
+                    <div class="space-y-2.5">
+                        ${completedTasks.map(renderTaskCard).join('')}
+                    </div>
+                `;
+            }
+        }
+
+        /* -------------------------------------------------------------------
+           9. ВСПОМОГАТЕЛЬНЫЕ МОДАЛКИ И TOAST
+        ------------------------------------------------------------------- */
+        function openSettingsModal() {
+            updateNotificationStatusUI();
+            document.getElementById('settings-modal').classList.remove('hidden');
+        }
+        function closeSettingsModal() {
+            document.getElementById('settings-modal').classList.add('hidden');
+        }
+
+        function confirmClearCompleted() {
+            document.getElementById('confirm-title').textContent = 'Очистить историю?';
+            document.getElementById('confirm-message').textContent = 'Все выполненные напоминания будут удалены безвозвратно.';
+            confirmCallback = () => {
+                tasks = tasks.filter(t => !t.completed);
+                saveData();
+                render();
+                showToast('История очищена');
+            };
+            document.getElementById('confirm-ok-btn').onclick = () => {
+                if (confirmCallback) confirmCallback();
+                closeConfirmModal();
+            };
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+            confirmCallback = null;
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toast.classList.add('hidden'), 2600);
+        }
+
+        /* -------------------------------------------------------------------
+           10. ЗАПУСК ПРИЛОЖЕНИЯ
+        ------------------------------------------------------------------- */
+        window.onload = function() {
+            loadData();
+            applyTheme();
+            updateNotificationStatusUI();
+            render();
+
+            // Проверка наступивших напоминаний каждые 5 секунд
+            setInterval(checkDueReminders, 5000);
+            checkDueReminders();
+        };
+    </script>
+</body>
+</html>
